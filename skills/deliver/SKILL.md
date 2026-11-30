@@ -41,6 +41,10 @@ module boundaries, state, or rollout need design. Honor project investigator
 rules. Record current behavior, intended behavior, affected files, tests, risks,
 and acceptance criteria. Resolve material unknowns.
 
+For user-visible behavior, the plan adds a headed E2E test per flow, in the
+project's E2E conventions, and names the screenshot or recording each one
+captures (qa-verify owns where captures go). Behavior with no UI states why.
+
 The plan must cover the complete requested scope, including PR publication and
 CI maintenance when requested. Record allowed external actions and what requires
 a new user decision. Planning-only mode authorizes the draft and checkpoint;
@@ -55,7 +59,7 @@ user's sign-off:
 - **Change:** <what changes; main files/modules>
 - **Out of scope:** <what will not change>
 - **Risk:** <tier per project policy; migrations/config/security notes>
-- **Proof:** <tests to add + qa-verify matrix highlights incl. edge cases>
+- **Proof:** <tests to add incl. headed E2E + captures, qa-verify matrix highlights incl. edge cases>
 - **Needs your decision:** <open questions, or "none">
 ```
 

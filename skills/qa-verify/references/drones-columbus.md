@@ -1,21 +1,24 @@
 # drones_columbus notes for qa-verify
 
-Main checkout on the Mac: `/Users/shivam/Desktop/drones_columbus`
+Main checkout on the Windows machine (T3 environment `Tomoyo`): `E:\SkyTrade\decoupling\drones_columbus`
+(`/mnt/e/SkyTrade/decoupling/drones_columbus` from WSL2)
 
 Agent machines (run `hostname` to see which one you are on, then follow its
 section below):
 
-| Host | Mac SSH alias | Mac git remote | Repo on the host |
-|---|---|---|---|
-| `ubuntu-4gb-hel1-2` (Hetzner VPS) | `skytrade-vps` | `vps` | `/mnt/data/drones` |
-| `mz-03` (16 GB VM, over Cloudflare) | `mz-ai` | `mz` | `/home/mz/src/drones_columbus` |
+| Host | Git remote on Windows | Repo on the host |
+|---|---|---|
+| `ubuntu-4gb-hel1-2` (Hetzner VPS) | `vps` | `/mnt/data/drones` |
+| `mz-03` (16 GB VM, over Cloudflare) | `mz` | `/home/mz/src/drones_columbus` |
 
-The "vps" target means the agent machine the thread runs on. A ticket stays on
-the machine where it started.
+The "vps" target means the agent machine the thread runs on, never a fixed
+host: on `mz-*` it runs on that VM, with no SSH to the Hetzner VPS. A ticket
+stays on the machine where it started. Only the windows target leaves the
+machine, and only when the matrix needs it.
 
 ## Which target
 
-Prefer **mac** when the change touches `camera-app/`, or a matrix row needs real
+Prefer **windows** when the change touches `camera-app/`, or a matrix row needs real
 behaviour from the camera stack: live cameras, Frigate detections or
 snapshots, incidents created by the orchestrator, go2rtc streams, or the VLM
 gateway. Use **vps** for everything else, including UI fixes that seeded data
@@ -75,36 +78,40 @@ and Playwright 1.49 with Chromium are installed.
   because `common` has no Playwright dependency.
 - The camera stack does not run here. Use the repo's existing stubs or test
   profiles for camera services. If a row truly needs the real stack, mark it
-  for the mac target instead of faking a result.
+  for the windows target instead of faking a result.
 
-## Mac target
+## Windows target
 
-Run only in a thread on the Mac environment (or a linked Mac thread).
+Run only in a thread on the `Tomoyo` environment (or a linked Tomoyo thread).
+Work inside WSL2 (Ubuntu) with Docker Desktop's WSL integration on, so the
+VPS commands above apply unchanged (`./mvnw`, `docker`, `-Pe2e`). Keep the
+task worktrees on the WSL filesystem (`~/qa-worktrees/...`), never under
+`/mnt/c` or `/mnt/e`, which makes Maven and Docker volumes very slow. The main
+checkout stays on `E:`; use it only for git remotes and `.env`.
 
 ### Get the code without pushing to GitHub
 
-The branch lives on the agent machine. Fetch it over SSH from that machine's
-remote (`vps` or `mz`, see the table at the top) into a separate worktree;
-never switch the branch of the main checkout, which the user may be using.
-`mz` is reachable only while the Cloudflare One client on the Mac is
-connected.
+The branch lives on the agent machine. Fetch it from that machine's remote
+(`vps` or `mz`, see the table at the top) into a separate worktree; never
+switch the branch of the main checkout, which the user may be using.
 
 ```bash
-cd /Users/shivam/Desktop/drones_columbus
+cd /mnt/e/SkyTrade/decoupling/drones_columbus
 git fetch <remote> "<branch>"
 git worktree add ~/qa-worktrees/drones/<task-slug> FETCH_HEAD
 ```
 
 Confirm the worktree's `git rev-parse HEAD` equals the head SHA you were given.
-If the remote is missing, stop and tell the user to finish the one-time Mac
-setup.
+If the remote is missing, stop and tell the user to finish the one-time
+Windows setup (add the `vps` / `mz` remote over SSH from WSL).
 
 ### Start the stack, in this order
 
 Record what was already running before you start anything (`docker ps`), and
 reuse running services instead of starting duplicates.
 
-1. **Docker:** `docker info`. If it fails, start OrbStack (`open -a OrbStack`)
+1. **Docker:** `docker info`. If it fails, tell the user to start Docker
+   Desktop (or start it with `powershell.exe -Command "Start-Process 'Docker Desktop'"`)
    and wait until `docker info` succeeds.
 2. **Camera stack** (only when the matrix needs it):
    - If the `camera-stack-*`, `go2rtc` and `frigate-worker-01-*` containers are
@@ -124,7 +131,7 @@ reuse running services instead of starting duplicates.
 3. **Columbus DB:** `make db-up` (reuse it if it is already running).
 4. **user-app**, from the task worktree, in one shell:
    ```bash
-   set -a && source /Users/shivam/Desktop/drones_columbus/.env && set +a
+   set -a && source /mnt/e/SkyTrade/decoupling/drones_columbus/.env && set +a
    ./mvnw spring-boot:run -pl user-app -am -DskipTests
    ```
    Worktrees do not contain the gitignored `.env`; always load it from the main
@@ -134,28 +141,26 @@ reuse running services instead of starting duplicates.
 
 ### Finish
 
-- Write the evidence packet and its screenshots in the task worktree's parent
-  folder (`~/qa-worktrees/drones/<task-slug>-evidence/`), not inside the repo.
-- If you were given an evidence path on the agent machine, copy the packet and
-  artefacts there with that machine's alias:
-  `scp -r <evidence dir>/. <alias>:<evidence path>/`
+- Write the evidence packet in the task worktree's parent folder
+  (`~/qa-worktrees/drones/<task-slug>-evidence/`), not inside the repo.
+  Headed E2E runs show in WSLg; captures go to the capture directory as usual.
+- If you were given an evidence path on the agent machine, copy the packet
+  there over SSH: `scp -r <evidence dir>/. <agent-host>:<evidence path>/`
 - Stop only what you started. Leave services that were already running.
 - Keep the worktree until the user signs off, then remove it with
   `git worktree remove`.
 
-## Handing a task from an agent machine to the Mac
+## Handing a task from an agent machine to Windows
 
-When an agent-machine thread decides the mac target is needed:
+When an agent-machine thread decides the windows target is needed:
 
 1. Commit the work on the task branch locally (do not push to GitHub).
-2. If T3 linked environments are enabled, start a thread on the user's Mac
-   environment with the prompt below and wait for its result.
-3. Otherwise, stop and give the user this prompt to paste into a new T3 thread
-   on the Mac environment, project drones, filled in:
+2. Start a thread on the `Tomoyo` environment (T3 linked environment)
+   with the prompt below and wait for its result. If linking is unavailable,
+   stop and give the user the prompt to paste into a new T3 thread on `Tomoyo`.
 
-   > Use qa-verify with target mac. Branch `<branch>` at `<full head sha>` from
-   > the `<vps or mz>` remote, for issue `<issue url>`. Verify this matrix:
-   > `<rows>`. Copy the evidence to `<skytrade-vps or mz-ai>:<evidence path>`
-   > when done.
+   > Use qa-verify with target windows. Branch `<branch>` at `<full head sha>`
+   > from the `<vps or mz>` remote, for issue `<issue url>`. Verify this matrix:
+   > `<rows>`. Copy the evidence to `<agent host>:<evidence path>` when done.
 
-4. When the evidence arrives, read it and continue to the output review card.
+3. When the evidence arrives, read it and continue to the output review card.

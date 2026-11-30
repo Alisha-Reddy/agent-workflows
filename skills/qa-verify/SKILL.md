@@ -37,18 +37,21 @@ verification on top; it never replaces or weakens a project gate.
 
 There are two targets. Both are run by an agent; the user only reviews evidence.
 
-- **vps** (default): the machine the coding agents run on. Use it when the
+- **vps** (default): the machine this thread runs on, whichever it is (the
+  VPS, an mz VM). Run everything there and never connect to another agent
+  machine. Use it when the
   change can be proven with the repo's tests, stubs, and small containers.
-- **mac**: the user's own machine with the full local stack (heavy services
-  such as camera orchestrators or Frigate). Use it when a matrix row needs a
-  service that cannot run or be faithfully stubbed on the VPS.
+- **windows**: the user's own Windows machine (WSL2 with Docker Desktop) with
+  the full local stack (heavy services such as camera orchestrators or
+  Frigate). Use it when a matrix row needs a service that cannot run or be
+  faithfully stubbed on the VPS.
 
-The user can name the target ("target mac"). Otherwise use vps, and when the
+The user can name the target ("target windows"). Otherwise use vps, and when the
 change touches parts that need the full local stack, say so in the plan's
 Proof line and ask which target to use. Never silently downgrade: if the chosen
 target is unreachable, report it as a blocker.
 
-Project specifics, including how to hand work to the mac target, are in the
+Project specifics, including how to hand work to the windows target, are in the
 project's notes file when one exists:
 - drones_columbus: [references/drones-columbus.md](references/drones-columbus.md)
 
@@ -94,14 +97,21 @@ Record the commands and confirm the app is healthy before testing.
   (status + relevant body). Cover success and failure rows.
 - **UI:** use the project's Playwright setup. Run the existing E2E tests for
   affected flows. For a user-visible change or bug fix, add or extend an E2E
-  test in the project's conventions so the check is repeatable in CI. Capture a
-  screenshot of the key state and keep the Playwright trace for failures.
+  test in the project's conventions so the check is repeatable in CI. Run it
+  **headed** and capture a screenshot or recording of the key state into the
+  capture directory (below). Keep the Playwright trace for failures.
 - **Jobs/sync:** trigger the job (or run it via test hooks), then observe the
   resulting state, logs, and health output.
 - **Migrations:** apply to a database with representative existing rows;
   confirm the app boots and affected reads/writes work.
 - **Config:** start once with the new variable set, once unset (default), and
   once with an invalid value where relevant.
+
+**Capture directory:** `${TMPDIR:-/tmp}/agent-workflows-evidence/<task>/`.
+Captures are throwaway, since the daily cleanup deletes files there after a
+day. Linux has no display by default; run headed under `xvfb-run -a`. The
+packet's Evidence column names each capture by path and states the check's
+result in text, so the verdict outlives the files.
 
 ### 5. Prove the fix (bugs)
 
@@ -113,7 +123,7 @@ impractical, say why.
 
 Write `qa-evidence.md` in the task directory beside the checkpoint (use the
 deliver helper's `path` command), unless the project mandates another place.
-Keep screenshots and traces beside it. Summarise the packet in the PR body or
+Keep traces beside it; captures stay in the capture directory. Summarise the packet in the PR body or
 review packet in the project's format; do not commit evidence files to the
 application repository unless the project asks for that.
 
@@ -122,7 +132,7 @@ application repository unless the project asks for that.
 ```markdown
 # QA evidence: <task>
 
-**Head:** <full sha>   **Target:** <vps / mac>   **Stack:** <how it was started>   **Data:** <seed used>
+**Head:** <full sha>   **Target:** <vps / windows>   **Stack:** <how it was started>   **Data:** <seed used>
 
 ## Verdict
 <one line: verified / verified with gaps / blocked>

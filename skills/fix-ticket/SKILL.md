@@ -30,8 +30,8 @@ add to deliver and the project's own rules; they never loosen a project gate.
   messages say a tool is missing and it is now present, use it and correct the
   plan.
 - Never push, and never ask to push, before output sign-off. If a check needs
-  the user's Mac, use qa-verify's mac target; it fetches the branch from the VPS
-  over SSH.
+  the user's Windows machine, use qa-verify's windows target; it fetches the
+  branch from the agent machine over git.
 - Do not use or suggest `run-fix`.
 - Keep "Needs your decision" for real product or scope choices.
 
